@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel – TikTok (apresentação)</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{ --bg:#0a0a0a; --panel:#131313; --ink:#f2f2f2; --muted:#a0a0a0; --accent:#ff6a00; --hair:rgba(255,255,255,.12); }
+*{box-sizing:border-box} html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif}
+header{position:sticky;top:0;z-index:10;background:rgba(10,10,10,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--hair)}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+h1{margin:0 0 4px;font-size:22px} .sub{color:var(--muted);font-size:12px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap} .spacer{flex:1}
+.btn{border:1px solid var(--hair);background:var(--panel);color:var(--ink);padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:260px 1fr;gap:16px} @media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:14px}
+.controls label{display:block;color:var(--muted);font-size:12px;margin:10px 0 6px}
+input,select{width:100%;background:#0f0f0f;border:1px solid var(--hair);color:var(--ink);padding:8px;border-radius:10px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px} @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi .label{color:var(--muted);font-size:12px} .kpi .value{font-size:22px;font-weight:800}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px} @media(max-width:900px){.charts{grid-template-columns:1fr}}
+canvas{width:100%;height:320px}
+table{width:100%;border-collapse:collapse;color:var(--ink)} th,td{border-bottom:1px solid var(--hair);padding:8px;text-align:right} th:first-child,td:first-child{text-align:left}
+.small{font-size:12px;color:var(--muted)}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap toolbar">
+    <div>
+      <h1>Painel TikTok – Apresentação</h1>
+      <div class="sub">Fonte: BASE DADOS TIKTOK.xlsx · Filtros: período e fase</div>
+    </div>
+    <div class="spacer"></div>
+    <label class="btn" for="file">Atualizar dados (.xlsx)</label>
+    <input id="file" type="file" accept=".xlsx" class="hidden" />
+    <button class="btn" onclick="window.print()">Imprimir / PDF</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <aside class="card controls">
+      <h3 style="margin:0 0 10px">Filtros</h3>
+      <label>Início</label>
+      <input type="date" id="startDate">
+      <label>Fim</label>
+      <input type="date" id="endDate">
+      <label>Fase (multiseleção)</label>
+      <select id="fase" multiple size="4"></select>
+      <hr style="border-color:var(--hair);opacity:.4;margin:12px 0">
+      <button class="btn" id="clear">Limpar filtros</button>
+      <p class="small">Dica: clique no cabeçalho da tabela para ordenar.</p>
+    </aside>
+
+    <section>
+      <div class="kpis">
+        <div class="card kpi"><div class="label">Seguidores</div><div class="value" id="kpiCount">–</div></div>
+        <div class="card kpi"><div class="label">Valor (R$)</div><div class="value" id="kpiValor">–</div></div>
+        <div class="card kpi"><div class="label">Vendas</div><div class="value" id="kpiVendas">–</div></div>
+        <div class="card kpi"><div class="label">Views de vídeo</div><div class="value" id="kpiViews">–</div></div>
+      </div>
+
+      <div class="charts">
+        <div class="card"><h3>Valor (R$) por dia</h3><canvas id="g1"></canvas></div>
+        <div class="card"><h3>Vendas por dia</h3><canvas id="g2"></canvas></div>
+        <div class="card"><h3>Views de vídeo por dia</h3><canvas id="g3"></canvas></div>
+        <div class="card"><h3>Curtidas por dia</h3><canvas id="g4"></canvas></div>
+        <div class="card"><h3>Visualizações de perfil por dia</h3><canvas id="g5"></canvas></div>
+        <div class="card"><h3>Comparativo por fase (Valor, Vendas, Views)</h3><canvas id="g6"></canvas></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Tabela detalhada</h3>
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th data-k="DATA" class="sortable">Data</th>
+              <th data-k="FASE" class="sortable">Fase</th>
+              <th data-k="VALOR_R$" class="sortable">Valor (R$)</th>
+              <th data-k="VENDAS" class="sortable">Vendas</th>
+              <th data-k="VIEWS" class="sortable">Views</th>
+              <th data-k="VIEWS_PERFIL" class="sortable">Views Perfil</th>
+              <th data-k="CURTIDAS" class="sortable">Curtidas</th>
+              <th data-k="COMENTARIOS" class="sortable">Comentários</th>
+              <th data-k="COMPARTILHAMENTOS" class="sortable">Compart.</th>
+              <th data-k="ESPECTADORES" class="sortable">Espectadores</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const DATA = [{"DATA": "2025-07-20", "VALOR_R$": 182.9, "VENDAS": 5, "VIEWS": 578, "VIEWS_PERFIL": 1, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 1, "ESPECTADORES": 231.0, "SEGUIDORES": 2121.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-21", "VALOR_R$": 149.4, "VENDAS": 5, "VIEWS": 95, "VIEWS_PERFIL": 0, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 77.0, "SEGUIDORES": 2121.0, "SEGUIDORES_ADQUIRIDOS": -1.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-22", "VALOR_R$": 306.49, "VENDAS": 9, "VIEWS": 91, "VIEWS_PERFIL": 1, "CURTIDAS": 1, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 77.0, "SEGUIDORES": 2120.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-23", "VALOR_R$": 265.8, "VENDAS": 9, "VIEWS": 472, "VIEWS_PERFIL": 1, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 73.0, "SEGUIDORES": 2121.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-24", "VALOR_R$": 360.2, "VENDAS": 9, "VIEWS": 638, "VIEWS_PERFIL": 3, "CURTIDAS": 3, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 416.0, "SEGUIDORES": 2121.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-25", "VALOR_R$": 342.8, "VENDAS": 9, "VIEWS": 757, "VIEWS_PERFIL": 11, "CURTIDAS": 3, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 534.0, "SEGUIDORES": 2121.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-26", "VALOR_R$": 400.9, "VENDAS": 11, "VIEWS": 721, "VIEWS_PERFIL": 1, "CURTIDAS": 5, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 653.0, "SEGUIDORES": 2122.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-27", "VALOR_R$": 180.5, "VENDAS": 5, "VIEWS": 503, "VIEWS_PERFIL": 2, "CURTIDAS": 2, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 602.0, "SEGUIDORES": 2122.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-28", "VALOR_R$": 174.4, "VENDAS": 5, "VIEWS": 372, "VIEWS_PERFIL": 2, "CURTIDAS": 4, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 428.0, "SEGUIDORES": 2123.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-29", "VALOR_R$": 438.02, "VENDAS": 13, "VIEWS": 278, "VIEWS_PERFIL": 1, "CURTIDAS": 1, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 295.0, "SEGUIDORES": 2123.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-30", "VALOR_R$": 335.4, "VENDAS": 10, "VIEWS": 325, "VIEWS_PERFIL": 3, "CURTIDAS": 7, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 241.0, "SEGUIDORES": 2123.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-07-31", "VALOR_R$": 705.0, "VENDAS": 18, "VIEWS": 259, "VIEWS_PERFIL": 3, "CURTIDAS": 6, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 2, "ESPECTADORES": 249.0, "SEGUIDORES": 2123.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-08-01", "VALOR_R$": 1076.86, "VENDAS": 29, "VIEWS": 264, "VIEWS_PERFIL": 0, "CURTIDAS": 2, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 210.0, "SEGUIDORES": 2123.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pré-investimento"}, {"DATA": "2025-08-02", "VALOR_R$": 798.5, "VENDAS": 22, "VIEWS": 307, "VIEWS_PERFIL": 0, "CURTIDAS": 2, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 202.0, "SEGUIDORES": 2123.0, "SEGUIDORES_ADQUIRIDOS": 2.0, "FASE": "Pré-investimento"}, {"DATA": "2025-08-03", "VALOR_R$": 578.22, "VENDAS": 16, "VIEWS": 233, "VIEWS_PERFIL": 2, "CURTIDAS": 2, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 248.0, "SEGUIDORES": 2125.0, "SEGUIDORES_ADQUIRIDOS": 3.0, "FASE": "Pré-investimento"}, {"DATA": "2025-08-04", "VALOR_R$": 579.59, "VENDAS": 31, "VIEWS": 6254, "VIEWS_PERFIL": 8, "CURTIDAS": 323, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 210.0, "SEGUIDORES": 2128.0, "SEGUIDORES_ADQUIRIDOS": 10.0, "FASE": "Durante investimento"}, {"DATA": "2025-08-05", "VALOR_R$": 734.2, "VENDAS": 32, "VIEWS": 4143, "VIEWS_PERFIL": 10, "CURTIDAS": 963, "COMENTARIOS": 2, "COMPARTILHAMENTOS": 3, "ESPECTADORES": 5567.0, "SEGUIDORES": 2138.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Durante investimento"}, {"DATA": "2025-08-06", "VALOR_R$": 1057.21, "VENDAS": 30, "VIEWS": 379, "VIEWS_PERFIL": 1, "CURTIDAS": 16, "COMENTARIOS": 1, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 3328.0, "SEGUIDORES": 2139.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Durante investimento"}, {"DATA": "2025-08-07", "VALOR_R$": 875.16, "VENDAS": 41, "VIEWS": 117, "VIEWS_PERFIL": 2, "CURTIDAS": 1, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 311.0, "SEGUIDORES": 2139.0, "SEGUIDORES_ADQUIRIDOS": 4.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-08", "VALOR_R$": 900.43, "VENDAS": 26, "VIEWS": 295, "VIEWS_PERFIL": 3, "CURTIDAS": 20, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 4, "ESPECTADORES": 95.0, "SEGUIDORES": 2143.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-09", "VALOR_R$": 679.97, "VENDAS": 22, "VIEWS": 244, "VIEWS_PERFIL": 1, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 1, "ESPECTADORES": 196.0, "SEGUIDORES": 2143.0, "SEGUIDORES_ADQUIRIDOS": -68.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-10", "VALOR_R$": 684.79, "VENDAS": 19, "VIEWS": 154, "VIEWS_PERFIL": 0, "CURTIDAS": 1, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 186.0, "SEGUIDORES": 2075.0, "SEGUIDORES_ADQUIRIDOS": -114.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-11", "VALOR_R$": 1459.67, "VENDAS": 42, "VIEWS": 269, "VIEWS_PERFIL": 5, "CURTIDAS": 4, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 114.0, "SEGUIDORES": 1961.0, "SEGUIDORES_ADQUIRIDOS": -119.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-12", "VALOR_R$": 856.98, "VENDAS": 28, "VIEWS": 207, "VIEWS_PERFIL": 4, "CURTIDAS": 4, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 1, "ESPECTADORES": 199.0, "SEGUIDORES": 1842.0, "SEGUIDORES_ADQUIRIDOS": -112.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-13", "VALOR_R$": 1622.64, "VENDAS": 45, "VIEWS": 385, "VIEWS_PERFIL": 2, "CURTIDAS": 3, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 159.0, "SEGUIDORES": 1730.0, "SEGUIDORES_ADQUIRIDOS": -24.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-14", "VALOR_R$": 1358.08, "VENDAS": 36, "VIEWS": 419, "VIEWS_PERFIL": 5, "CURTIDAS": 11, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 8, "ESPECTADORES": 295.0, "SEGUIDORES": 1706.0, "SEGUIDORES_ADQUIRIDOS": 2.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-15", "VALOR_R$": 1107.44, "VENDAS": 33, "VIEWS": 298, "VIEWS_PERFIL": 2, "CURTIDAS": 3, "COMENTARIOS": 1, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 312.0, "SEGUIDORES": 1708.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-16", "VALOR_R$": 1608.6, "VENDAS": 50, "VIEWS": 279, "VIEWS_PERFIL": 1, "CURTIDAS": 3, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 2, "ESPECTADORES": 242.0, "SEGUIDORES": 1709.0, "SEGUIDORES_ADQUIRIDOS": 6.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-17", "VALOR_R$": 3373.0, "VENDAS": 97, "VIEWS": 329, "VIEWS_PERFIL": 1, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 228.0, "SEGUIDORES": 1715.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-18", "VALOR_R$": 3558.05, "VENDAS": 113, "VIEWS": 329, "VIEWS_PERFIL": 1, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 253.0, "SEGUIDORES": 1715.0, "SEGUIDORES_ADQUIRIDOS": 2.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-19", "VALOR_R$": 5353.99, "VENDAS": 182, "VIEWS": 343, "VIEWS_PERFIL": 7, "CURTIDAS": 13, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 245.0, "SEGUIDORES": 1717.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-20", "VALOR_R$": 7310.47, "VENDAS": 220, "VIEWS": 342, "VIEWS_PERFIL": 3, "CURTIDAS": 5, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 2, "ESPECTADORES": 229.0, "SEGUIDORES": 1718.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-21", "VALOR_R$": 1592.55, "VENDAS": 54, "VIEWS": 329, "VIEWS_PERFIL": 3, "CURTIDAS": 7, "COMENTARIOS": 34, "COMPARTILHAMENTOS": 2, "ESPECTADORES": 176.0, "SEGUIDORES": 1718.0, "SEGUIDORES_ADQUIRIDOS": 2.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-22", "VALOR_R$": 955.85, "VENDAS": 28, "VIEWS": 261, "VIEWS_PERFIL": 0, "CURTIDAS": 5, "COMENTARIOS": -1, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 134.0, "SEGUIDORES": 1720.0, "SEGUIDORES_ADQUIRIDOS": 1.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-23", "VALOR_R$": 1107.02, "VENDAS": 31, "VIEWS": 298, "VIEWS_PERFIL": 2, "CURTIDAS": 5, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 3, "ESPECTADORES": 125.0, "SEGUIDORES": 1721.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-24", "VALOR_R$": 930.31, "VENDAS": 28, "VIEWS": 177, "VIEWS_PERFIL": 5, "CURTIDAS": 2, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 125.0, "SEGUIDORES": 1721.0, "SEGUIDORES_ADQUIRIDOS": 2.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-25", "VALOR_R$": 1043.83, "VENDAS": 30, "VIEWS": 193, "VIEWS_PERFIL": 7, "CURTIDAS": 2, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 5, "ESPECTADORES": 131.0, "SEGUIDORES": 1723.0, "SEGUIDORES_ADQUIRIDOS": 6.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-26", "VALOR_R$": 2048.14, "VENDAS": 62, "VIEWS": 274, "VIEWS_PERFIL": 4, "CURTIDAS": 3, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 1, "ESPECTADORES": 123.0, "SEGUIDORES": 1729.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-27", "VALOR_R$": 2578.75, "VENDAS": 77, "VIEWS": 314, "VIEWS_PERFIL": 7, "CURTIDAS": 6, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 0.0, "SEGUIDORES": 0.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-28", "VALOR_R$": 0.0, "VENDAS": 0, "VIEWS": 0, "VIEWS_PERFIL": 0, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 0.0, "SEGUIDORES": 0.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-29", "VALOR_R$": 0.0, "VENDAS": 0, "VIEWS": 0, "VIEWS_PERFIL": 0, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 0.0, "SEGUIDORES": 0.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-30", "VALOR_R$": 0.0, "VENDAS": 0, "VIEWS": 0, "VIEWS_PERFIL": 0, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 0.0, "SEGUIDORES": 0.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-08-31", "VALOR_R$": 0.0, "VENDAS": 0, "VIEWS": 0, "VIEWS_PERFIL": 0, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 0.0, "SEGUIDORES": 0.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}, {"DATA": "2025-09-01", "VALOR_R$": 0.0, "VENDAS": 0, "VIEWS": 0, "VIEWS_PERFIL": 0, "CURTIDAS": 0, "COMENTARIOS": 0, "COMPARTILHAMENTOS": 0, "ESPECTADORES": 0.0, "SEGUIDORES": 0.0, "SEGUIDORES_ADQUIRIDOS": 0.0, "FASE": "Pós-investimento"}];
+
+const fmt = (n, money=false)=> money ? Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n||0) : Intl.NumberFormat('pt-BR').format(n||0);
+const parseD = s => s ? new Date(s) : null;
+const sum = arr => arr.reduce((a,b)=>a+(+b||0),0);
+
+// Date bounds + fases
+const fases = Array.from(new Set(DATA.map(r=>r.FASE))).filter(Boolean);
+document.getElementById('fase').innerHTML = fases.map(f=>`<option value="${f}">${f}</option>`).join('');
+
+const dates = DATA.map(r=>parseD(r.DATA)).filter(Boolean).sort((a,b)=>a-b);
+document.getElementById('startDate').value = dates[0].toISOString().slice(0,10);
+document.getElementById('endDate').value   = dates[dates.length-1].toISOString().slice(0,10);
+
+// Charts
+function mkLine(id, label){
+  return new Chart(document.getElementById(id), {
+    type:'line',
+    data:{labels:[], datasets:[{label, data:[], tension:.25, fill:true, pointRadius:2}]},
+    options:{plugins:{legend:{labels:{color:'#f2f2f2'}}}, scales:{x:{ticks:{color:'#a0a0a0'}}, y:{ticks:{color:'#a0a0a0'}}}}
+  });
+}
+const g1 = mkLine('g1','Valor (R$)');
+const g2 = mkLine('g2','Vendas');
+const g3 = mkLine('g3','Views');
+const g4 = mkLine('g4','Curtidas');
+const g5 = mkLine('g5','Views Perfil');
+const g6 = new Chart(document.getElementById('g6'), {type:'bar', data:{labels:[], datasets:[]}, options:{plugins:{legend:{labels:{color:'#f2f2f2'}}}, scales:{x:{},y:{ticks:{color:'#a0a0a0'}}}}});
+
+function getFilters(){
+  const start = parseD(document.getElementById('startDate').value);
+  const end = parseD(document.getElementById('endDate').value+'T23:59:59');
+  const faseSel = Array.from(document.getElementById('fase').selectedOptions).map(o=>o.value);
+  return {start,end,faseSel};
+}
+function applyFilters(rows, f){
+  return rows.filter(r=>{
+    const d = parseD(r.DATA);
+    if(f.start && d < f.start) return false;
+    if(f.end && d > f.end) return false;
+    if(f.faseSel.length && !f.faseSel.includes(r.FASE)) return false;
+    return true;
+  });
+}
+
+function update(){
+  const f = getFilters();
+  const rows = applyFilters(DATA, f).sort((a,b)=> new Date(a.DATA)-new Date(b.DATA));
+  // KPIs
+  document.getElementById('kpiCount').textContent = Intl.NumberFormat('pt-BR').format(1329);
+  document.getElementById('kpiValor').textContent = fmt(sum(rows.map(r=>r["VALOR_R$"])), true);
+  document.getElementById('kpiVendas').textContent = fmt(sum(rows.map(r=>r["VENDAS"])));
+  document.getElementById('kpiViews').textContent = fmt(sum(rows.map(r=>r["VIEWS"])));
+  // series
+  const labels = rows.map(r => {
+  const d = new Date(r.DATA);
+  const dia = String(d.getDate()).padStart(2, '0');
+  const mes = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dia}/${mes}`;
+});
+  const feed=(chart,key)=>{ chart.data.labels=labels; chart.data.datasets[0].data=rows.map(r=>r[key]); chart.update(); };
+  feed(g1,'VALOR_R$'); feed(g2,'VENDAS'); feed(g3,'VIEWS'); feed(g4,'CURTIDAS'); feed(g5,'VIEWS_PERFIL');
+  // phase bars
+  const F = ['Pré-investimento','Durante investimento','Pós-investimento'];
+  const agg = {}; F.forEach(x=>agg[x]={valor:0,vendas:0,views:0});
+  rows.forEach(r=>{ const a=agg[r.FASE]||(agg[r.FASE]={valor:0,vendas:0,views:0}); a.valor+=(+r['VALOR_R$']||0); a.vendas+=(+r['VENDAS']||0); a.views+=(+r['VIEWS']||0); });
+  const order = F.filter(x=>agg[x] && (agg[x].valor+agg[x].vendas+agg[x].views)>0);
+  g6.data.labels = order;
+  g6.data.datasets = [
+    {label:'Valor (R$)', data: order.map(k=>agg[k].valor)},
+    {label:'Vendas', data: order.map(k=>agg[k].vendas)},
+    {label:'Views', data: order.map(k=>agg[k].views)}
+  ];
+  g6.update();
+  // table
+  const tbody = document.querySelector('#tbl tbody'); tbody.innerHTML='';
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.DATA}</td><td>${r.FASE}</td>
+      <td>${fmt(r["VALOR_R$"], true)}</td><td>${fmt(r.VENDAS)}</td><td>${fmt(r.VIEWS)}</td>
+      <td>${fmt(r.VIEWS_PERFIL)}</td><td>${fmt(r.CURTIDAS)}</td><td>${fmt(r.COMENTARIOS)}</td>
+      <td>${fmt(r.COMPARTILHAMENTOS)}</td><td>${fmt(r.ESPECTADORES)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+['startDate','endDate','fase'].forEach(id=>{ const el=document.getElementById(id); el.addEventListener('input', update); });
+document.getElementById('clear').addEventListener('click', ()=>{ document.getElementById('fase').selectedIndex=-1; update(); });
+
+// XLSX upload to refresh
+document.getElementById('file').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  if(!window.XLSX){ await new Promise(res=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=res;document.head.appendChild(s);}); }
+  const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rng = XLSX.utils.decode_range(ws['!ref']);
+  // find header
+  let headerRow=null;
+  for(let r=0;r<=Math.min(30,rng.e.r);r++){
+    const c0=XLSX.utils.encode_cell({r,c:0}), c1=XLSX.utils.encode_cell({r,c:1});
+    const v0=(ws[c0]&&String(ws[c0].v).toLowerCase())||''; const v1=(ws[c1]&&String(ws[c1].v).toLowerCase())||'';
+    if(v0.includes('data') && v1.includes('valor')){ headerRow=r; break; }
+  }
+  if(headerRow==null){ alert('Cabeçalho (DATA/VALOR) não encontrado.'); return; }
+  const out=[];
+  for(let r=headerRow+1;r<=rng.e.r;r++){
+    const get=(c)=>{ const cell=ws[XLSX.utils.encode_cell({r,c})]; return cell?cell.v:null; };
+    const raw=get(0); if(raw==null||raw==='') continue;
+    let dateISO=null;
+    if(typeof raw==='number'){ const epoch=Date.parse('1899-12-30T00:00:00Z'); dateISO=new Date(epoch+raw*86400000).toISOString().slice(0,10); }
+    else { dateISO=new Date(raw).toISOString().slice(0,10); }
+    const row={
+      DATA: dateISO, "VALOR_R$": +(+get(1)||0), VENDAS:+(+get(2)||0), VIEWS:+(+get(3)||0),
+      VIEWS_PERFIL:+(+get(4)||0), CURTIDAS:+(+get(5)||0), COMENTARIOS:+(+get(6)||0),
+      COMPARTILHAMENTOS:+(+get(7)||0), ESPECTADORES:+(+get(8)||0)
+    };
+    const d=new Date(dateISO);
+    row.FASE = d < new Date('2025-08-04') ? 'Pré-investimento' : (d <= new Date('2025-08-06T23:59:59') ? 'Durante investimento' : 'Pós-investimento');
+    out.push(row);
+  }
+  DATA.splice(0, DATA.length, ...out);
+  // reset bounds & fases
+  const fs = Array.from(new Set(DATA.map(r=>r.FASE))).filter(Boolean);
+  document.getElementById('fase').innerHTML = fs.map(f=>`<option value="${f}">${f}</option>`).join('');
+  const ds = DATA.map(r=>new Date(r.DATA)).sort((a,b)=>a-b);
+  document.getElementById('startDate').value = '2025-07-20';
+  document.getElementById('startDate').setAttribute('min', '2025-07-20');
+  document.getElementById('endDate').value   = ds[ds.length-1].toISOString().slice(0,10);
+  update();
+});
+
+update();
+</script>
+</body>
+</html>
